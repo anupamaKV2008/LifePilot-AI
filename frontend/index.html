@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifePilot AI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <h1>LifePilot AI</h1>
+        <p>Your Smart AI Personal Assistant</p>
+    </header>
+
+    <main>
+        <section class="welcome">
+            <h2>Welcome to LifePilot AI!</h2>
+            <p>Organize your daily tasks and manage your time efficiently.</p>
+        </section>
+
+        <section class="task-section">
+            <h2>Add a New Task</h2>
+
+            <form id="taskForm">
+                <input type="text" id="title" placeholder="Enter task title" required>
+
+                <textarea id="description" placeholder="Enter task description"></textarea>
+
+                <input type="date" id="due_date" required>
+
+                <button type="submit">Add Task</button>
+            </form>
+        </section>
+
+        <section class="task-section">
+            <h2>My Tasks</h2>
+            <div id="message"></div>
+            <div id="taskList">Loading tasks...</div>
+        </section>
+    </main>
+
+    <footer>
+        <p>LifePilot AI | Smart Productivity Assistant</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
