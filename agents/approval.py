@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 from copy import deepcopy
 
+from agents.validation import validate_action
+
 
 APPROVAL_ACTIONS = {
     "send_email",
@@ -20,24 +22,37 @@ def review_task(task, decision):
 
     reviewed_task = deepcopy(task)
 
-    if reviewed_task.get("action") not in APPROVAL_ACTIONS:
-        raise ValueError("This action does not require approval.")
+    action = reviewed_task.get("action")
 
-    if not reviewed_task.get("requires_approval"):
+    if action not in APPROVAL_ACTIONS:
+        raise ValueError("Unsupported approval action.")
+
+    if reviewed_task.get("requires_approval") is not True:
         raise ValueError("Approval is not required.")
 
     if reviewed_task.get("status") != "pending_approval":
         raise ValueError("Task is not awaiting approval.")
 
-    if reviewed_task.get("missing_fields"):
-        raise ValueError("Required information is missing.")
+    if reviewed_task.get("executed") is not False:
+        raise ValueError("Invalid execution state.")
 
-    if reviewed_task.get("executed"):
-        raise ValueError("Task has already been executed.")
+    if decision == "approve":
+
+        missing = validate_action(
+            action,
+            reviewed_task.get("parameters")
+        )
+
+        if missing or reviewed_task.get("missing_fields"):
+            raise ValueError(
+                "Required information is missing or invalid."
+            )
 
     reviewed_task["approval"] = {
         "decision": decision,
-        "reviewed_at": datetime.now(timezone.utc).isoformat()
+        "reviewed_at": datetime.now(
+            timezone.utc
+        ).isoformat()
     }
 
     if decision == "approve":
@@ -71,53 +86,23 @@ def reject_task(task):
 
 def is_ready_for_execution(task):
 
+    if not isinstance(task, dict):
+        return False
+
+    approval = task.get("approval")
+
+    if not isinstance(approval, dict):
+        return False
+
     return (
         task.get("action") in APPROVAL_ACTIONS
         and task.get("requires_approval") is True
         and task.get("status") == "approved"
-        and task.get("approval", {}).get("decision") == "approve"
+        and approval.get("decision") == "approve"
         and not task.get("missing_fields")
         and task.get("executed") is False
-    )
-
-
-if __name__ == "__main__":
-
-    sample_task = {
-        "task_id": "test-001",
-        "agent": "calendar",
-        "action": "schedule_meeting",
-        "requires_approval": True,
-        "status": "pending_approval",
-        "missing_fields": [],
-        "executed": False
-    }
-
-    approved = approve_task(sample_task)
-    rejected = reject_task(sample_task)
-
-    print("APPROVAL ENGINE TEST")
-    print("-" * 40)
-
-    print("Approved task:", approved["status"])
-    print("Rejected task:", rejected["status"])
-
-    print(
-        "Approved task ready:",
-        is_ready_for_execution(approved)
-    )
-
-    print(
-        "Rejected task ready:",
-        is_ready_for_execution(rejected)
-    )
-
-    print(
-        "Unapproved task ready:",
-        is_ready_for_execution(sample_task)
-    )
-
-    print(
-        "External action executed:",
-        approved["executed"]
+        and not validate_action(
+            task.get("action"),
+            task.get("parameters")
+        )
     )

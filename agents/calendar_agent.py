@@ -1,9 +1,9 @@
-from datetime import datetime
+from agents.chief_of_staff import normalize_parameters
+from agents.validation import validate_action
 
 
 def handle_calendar(task):
 
-    parameters = dict(task.get("parameters", {}))
     action = task.get("action")
 
     if action not in (
@@ -12,41 +12,21 @@ def handle_calendar(task):
     ):
         raise ValueError("Unsupported calendar action.")
 
-    start_time = parameters.get("start_time")
+    parameters = normalize_parameters(
+        "calendar",
+        task.get("parameters", {})
+    )
 
-    if start_time:
-        try:
-            start = datetime.fromisoformat(start_time)
-            parameters["date"] = start.date().isoformat()
-            parameters["time"] = start.time().isoformat()
-        except (ValueError, TypeError):
-            pass
-
-    if parameters.get("duration_minutes"):
-        parameters["duration"] = parameters["duration_minutes"]
-
-    required_fields = ["date", "time"]
-
-    if action == "schedule_meeting":
-        required_fields.extend(["attendees", "duration"])
-
-    missing_fields = [
-        field for field in required_fields
-        if not parameters.get(field)
-    ]
-
-    if parameters.get("date") and parameters.get("time"):
-        try:
-            datetime.fromisoformat(
-                f"{parameters['date']}T{parameters['time']}"
-            )
-        except (ValueError, TypeError):
-            missing_fields.append("valid_date_time")
+    missing_fields = validate_action(
+        action,
+        parameters
+    )
 
     preview = (
-        f"Title: {parameters.get('title', 'Calendar event')}\n"
+        f"Title: {parameters.get('title', 'Not provided')}\n"
         f"Date: {parameters.get('date', 'Not provided')}\n"
         f"Time: {parameters.get('time', 'Not provided')}\n"
+        f"Timezone: {parameters['timezone']}\n"
         f"Duration: {parameters.get('duration', 'Not provided')}\n"
         f"Attendees: {parameters.get('attendees', [])}\n"
         f"Missing information: {missing_fields or 'None'}\n\n"
