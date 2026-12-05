@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# LifePilot AI project files
+venv/
+backend/__pycache__/
+backend/lifepilot.db
+*.pyc
