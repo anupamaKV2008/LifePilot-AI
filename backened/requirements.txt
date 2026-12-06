@@ -1,3 +1,5 @@
 fastapi
 uvicorn
 python-multipart
+pwdlib[argon2]
+PyJWT
