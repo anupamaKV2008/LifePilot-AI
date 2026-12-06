@@ -64,7 +64,7 @@
     }
     if (!baseUrl()) throw new Error("Please enter a valid Backend API Base URL.");
     const apiBase = baseUrl();
-    const res = await fetch(`${apiBase}/api/workflows`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }) });
+    const res = await fetch(`${apiBase}/api/workflows`, { method: "POST", headers: authHeaders(), body: JSON.stringify({ message }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || data.error || data.message || `Backend error (${res.status})`);
     data.is_mock = false;
@@ -86,7 +86,7 @@
       return currentWorkflow;
     }
     const res = await fetch(`${currentWorkflow.api_base}/api/workflows/${encodeURIComponent(wfId)}/tasks/${encodeURIComponent(taskId)}/review`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision, edited_output: editedOutput })
+      method: "POST", headers: authHeaders(), body: JSON.stringify({ decision, edited_output: editedOutput })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || data.error || data.message || `Review failed (${res.status})`);
@@ -178,7 +178,7 @@
     const editor = document.createElement("textarea");
     editor.className = "draft-editor";
     editor.value = formatOutput(task.output);
-    editor.readOnly = !reviewable;
+    editor.readOnly = !reviewable || !wf.is_mock;
     card.appendChild(editor);
 
     if (task.approval_message || task.status === "approved") {
@@ -246,7 +246,7 @@
         btn.disabled = true;
         hideError();
         try {
-          const res = await fetch(`${wf.api_base}/api/workflows/${encodeURIComponent(wfId)}/tasks/${encodeURIComponent(task.task_id)}/execute`, { method: "POST" });
+          const res = await fetch(`${wf.api_base}/api/workflows/${encodeURIComponent(wfId)}/tasks/${encodeURIComponent(task.task_id)}/execute`, { method: "POST", headers: authHeaders() });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Simulation failed (${res.status})`);
           if (data.simulated !== true || data.executed !== false || !["simulated", "duplicate"].includes(data.status)) throw new Error("Unexpected simulation response.");
@@ -289,5 +289,146 @@
     catch (err) { showError(err.message || "Failed to generate workflow."); }
     finally { setLoading(false); }
   };
+
+  let accessToken = "";
+
+  function authHeaders() {
+    if (!accessToken) {
+      throw new Error("Please login first.");
+    }
+    return {
+      "Authorization": `Bearer ${accessToken}`,
+      "Content-Type": "application/json"
+    };
+  }
+
+  async function accountRequest(path, options = {}) {
+    const response = await fetch(path, options);
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        typeof data.detail === "string"
+          ? data.detail
+          : `Request failed (${response.status})`
+      );
+    }
+
+    return data;
+  }
+
+  $("registerBtn").onclick = async () => {
+    try {
+      await accountRequest("/task-manager/auth/register", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          name: $("authName").value.trim(),
+          email: $("authEmail").value.trim(),
+          password: $("authPassword").value
+        })
+      });
+
+      $("authStatus").textContent =
+        "Registration successful. You can now login.";
+    } catch (error) {
+      $("authStatus").textContent = error.message;
+    }
+  };
+
+  $("loginBtn").onclick = async () => {
+    try {
+      const form = new URLSearchParams({
+        username: $("authEmail").value.trim(),
+        password: $("authPassword").value
+      });
+
+      const data = await accountRequest(
+        "/task-manager/auth/login",
+        {method: "POST", body: form}
+      );
+
+      accessToken = data.access_token;
+
+      $("authStatus").textContent =
+        `Logged in as ${data.user.name}`;
+
+      $("authPassword").value = "";
+      $("authFields").classList.add("hidden");
+      $("accountActions").classList.remove("hidden");
+      $("liveModeToggle").checked = true;
+      $("apiBaseUrl").value = window.location.origin;
+
+      updateModeUI();
+
+    } catch (error) {
+      $("authStatus").textContent = error.message;
+    }
+  };
+
+  $("logoutBtn").onclick = () => {
+    if (isSubmittingWorkflow || pendingTaskIds.size) return;
+
+    accessToken = "";
+    currentWorkflow = null;
+    simulationResults.clear();
+
+    $("historyList").replaceChildren();
+    $("agentGroupsContainer").replaceChildren();
+    $("workflowSection").classList.add("hidden");
+    $("accountActions").classList.add("hidden");
+    $("authFields").classList.remove("hidden");
+    $("authStatus").textContent = "Logged out.";
+    $("requestInput").value = "";
+    $("liveModeToggle").checked = false;
+
+    hideError();
+    updateModeUI();
+  };
+
+  $("historyBtn").onclick = async () => {
+    if (isSubmittingWorkflow || pendingTaskIds.size) return;
+
+    try {
+      const workflows = await accountRequest(
+        "/api/workflows",
+        {headers: authHeaders()}
+      );
+
+      const list = $("historyList");
+      list.replaceChildren();
+
+      if (!workflows.length) {
+        list.textContent = "No saved workflows yet.";
+        return;
+      }
+
+      workflows.forEach((workflow) => {
+        const button = document.createElement("button");
+
+        button.className = "btn btn-secondary";
+        button.style.margin = "6px";
+        button.textContent = workflow.message;
+
+        button.onclick = () => {
+          if (isSubmittingWorkflow || pendingTaskIds.size) return;
+
+          workflow.is_mock = false;
+          workflow.api_base = window.location.origin;
+          renderWorkflow(workflow);
+        };
+
+        list.appendChild(button);
+      });
+
+    } catch (error) {
+      showError(error.message);
+    }
+  };
+
+  $("apiBaseUrl").value = window.location.origin;
+  $("apiBaseUrl").readOnly = true;
+
+
   updateModeUI();
 })();

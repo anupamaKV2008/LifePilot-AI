@@ -28,6 +28,54 @@
   </header>
 
   <main class="container main-content">
+
+<section class="card request-card" id="authPanel">
+    <h2>Your LifePilot Account</h2>
+
+    <div id="authFields">
+        <div class="config-field">
+            <label for="authName">Name (registration only)</label>
+            <input id="authName" type="text"
+                   placeholder="Your name" maxlength="100">
+        </div>
+
+        <div class="config-field">
+            <label for="authEmail">Email</label>
+            <input id="authEmail" type="email"
+                   placeholder="Email address">
+        </div>
+
+        <div class="config-field">
+            <label for="authPassword">Password</label>
+            <input id="authPassword" type="password"
+                   placeholder="Minimum 8 characters">
+        </div>
+
+        <div class="form-actions">
+            <button id="registerBtn" class="btn btn-secondary">
+                Register
+            </button>
+            <button id="loginBtn" class="btn btn-primary">
+                Login
+            </button>
+        </div>
+    </div>
+
+    <p id="authStatus" class="helper-text">
+        Login to generate and save live workflows.
+    </p>
+
+    <div id="accountActions" class="hidden">
+        <button id="historyBtn" class="btn btn-secondary">
+            Saved Workflows
+        </button>
+        <button id="logoutBtn" class="btn btn-ghost">
+            Logout
+        </button>
+        <div id="historyList"></div>
+    </div>
+</section>
+
     <section id="apiConfigPanel" class="card config-panel hidden" aria-label="Backend API Configuration">
       <div class="config-row">
         <div class="config-field">
@@ -128,7 +176,7 @@
 
   <footer class="footer">
     <div class="container">
-      <p>LifePilot AI &bull; Single-User Local Demo &bull; Drafts &amp; approvals are clearly separated from external execution.</p>
+      <p>LifePilot AI &bull; Authenticated Simulation Demo &bull; Drafts &amp; approvals are clearly separated from external execution.</p>
     </div>
   </footer>
 
