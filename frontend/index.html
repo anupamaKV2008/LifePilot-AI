@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LifePilot AI — Personal Staff Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">LP</span>
+        <div>
+          <h1>LifePilot AI</h1>
+          <p class="subtitle">Multi-Agent Personal Staff &amp; Approval Console</p>
+        </div>
+      </div>
+
+      <div class="mode-controls">
+        <span id="modeBadge" class="badge badge-mock">MOCK DATA MODE</span>
+        <label class="toggle-label" for="liveModeToggle">
+          <input type="checkbox" id="liveModeToggle" />
+          <span>Use Live Backend API</span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section id="apiConfigPanel" class="card config-panel hidden" aria-label="Backend API Configuration">
+      <div class="config-row">
+        <div class="config-field">
+          <label for="apiBaseUrl">Backend API Base URL</label>
+          <input
+            type="url"
+            id="apiBaseUrl"
+            value="http://127.0.0.1:5000"
+            placeholder="http://127.0.0.1:5000"
+          />
+        </div>
+        <button type="button" id="healthCheckBtn" class="btn btn-secondary">
+          Check /api/health
+        </button>
+      </div>
+      <p id="healthStatus" class="helper-text">Not checked yet. Backend should wrap agents/orchestrator.py.</p>
+    </section>
+
+    <section class="card request-card" aria-labelledby="requestHeading">
+      <div class="section-header">
+        <h2 id="requestHeading">What would you like your staff to prepare?</h2>
+        <button type="button" id="fillDemoBtn" class="btn btn-ghost">
+          Load Example Prompt
+        </button>
+      </div>
+
+      <form id="workflowForm">
+        <label for="requestInput" class="sr-only">Natural language request</label>
+        <textarea
+          id="requestInput"
+          rows="3"
+          placeholder="Example: Draft an email to my team about a meeting tomorrow at 10 AM, plan a 30-minute calendar event, and draft a refund request for my cancelled order."
+          required
+        ></textarea>
+
+        <div class="form-actions">
+          <p class="safety-note">
+            Human-in-the-loop safety: Drafts require your explicit approval. Approval does not execute external actions automatically.
+          </p>
+          <button type="submit" id="submitRequestBtn" class="btn btn-primary">
+            Plan &amp; Draft Tasks
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section id="loadingBanner" class="banner banner-info hidden" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="loadingText">Chief of Staff is analyzing your request and delegating to specialist agents...</span>
+    </section>
+
+    <section id="errorBanner" class="banner banner-error hidden" role="alert">
+      <div>
+        <strong>Action Required / Error:</strong>
+        <span id="errorText"></span>
+      </div>
+      <button type="button" id="dismissErrorBtn" class="btn-close" aria-label="Dismiss error">&times;</button>
+    </section>
+
+    <section id="workflowSection" class="hidden" aria-live="polite">
+      <div class="card summary-card">
+        <div class="summary-top">
+          <div>
+            <span class="meta-label">Workflow ID: <code id="workflowIdText"></code></span>
+            <h2 id="workflowSummaryTitle">Workflow Plan</h2>
+            <p id="workflowSummaryText" class="summary-description"></p>
+          </div>
+          <div id="dataSourceTag" class="badge badge-mock">Simulated / Mock Response</div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid">
+          <div class="stat-box">
+            <span class="stat-value" id="statTotal">0</span>
+            <span class="stat-label">Total Tasks</span>
+          </div>
+          <div class="stat-box stat-pending">
+            <span class="stat-value" id="statPending">0</span>
+            <span class="stat-label">Pending Approval</span>
+          </div>
+          <div class="stat-box stat-approved">
+            <span class="stat-value" id="statApproved">0</span>
+            <span class="stat-label">Approved (Not Executed)</span>
+          </div>
+          <div class="stat-box stat-rejected">
+            <span class="stat-value" id="statRejected">0</span>
+            <span class="stat-label">Rejected</span>
+          </div>
+          <div class="stat-box stat-executed">
+            <span class="stat-value" id="statExecuted">0</span>
+            <span class="stat-label">Executed</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="agentGroupsContainer" class="agent-groups"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>LifePilot AI &bull; Single-User Local Demo &bull; Drafts &amp; approvals are clearly separated from external execution.</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
