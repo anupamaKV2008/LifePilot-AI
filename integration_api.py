@@ -1,3 +1,4 @@
+
 import sys
 from pathlib import Path
 from threading import RLock
@@ -10,6 +11,10 @@ from pydantic import BaseModel, Field
 from agents.orchestrator import (
     run_workflow,
     review_workflow_task
+)
+
+from integrations.simulation_api import (
+    create_simulation_router
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -50,7 +55,8 @@ def health():
         "status": "ok",
         "service": "LifePilot AI",
         "mode": "local_demo",
-        "external_execution": False
+        "external_execution": False,
+        "simulation_enabled": True
     }
 
 
@@ -157,6 +163,16 @@ def review_workflow(
         workflows[workflow_id] = updated_workflow
 
         return updated_workflow
+
+
+# Member 4: Register simulation integration API.
+
+app.include_router(
+    create_simulation_router(
+        workflows,
+        workflow_lock
+    )
+)
 
 
 # Preserve the teammate's task management backend.

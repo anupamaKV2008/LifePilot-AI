@@ -1,9 +1,11 @@
-﻿(() => {
+(() => {
   "use strict";
   const DEMO_PROMPT = "Draft an email to my team about a meeting tomorrow at 10 AM, plan a 30-minute calendar event, and draft a refund request for my cancelled order.";
   const STATUS_LABELS = { drafted: "Drafted", pending_approval: "Pending Approval", needs_information: "Needs Information", approved: "Approved (Not Executed)", rejected: "Rejected", failed: "Failed", executed: "Executed (Confirmed)" };
   let currentWorkflow = null, isSubmittingWorkflow = false;
   const pendingTaskIds = new Set();
+  const simulationResults = new Map();
+  const simulationActions = new Set(["send_email", "schedule_meeting", "create_reminder", "submit_refund_request"]);
   const $ = (id) => document.getElementById(id);
 
   const isLive = () => $("liveModeToggle").checked;
@@ -47,7 +49,7 @@
       summary: "Prepared 3 draft actions across Email, Calendar, and Refund specialists. Review and approve each draft individually.",
       tasks: [
         { task_id: "task_email_01", agent: "email", action: "draft_email", description: "Draft team announcement email for tomorrow's 10:00 AM meeting", parameters: { recipients: ["team@example.com"], subject: "Team Sync Tomorrow at 10:00 AM IST", timezone: "Asia/Kolkata" }, missing_fields: new Array(), requires_approval: true, status: "pending_approval", executed: false, output: "Subject: Team Sync Tomorrow at 10:00 AM IST\n\nHi Team,\n\nPlease note our upcoming team meeting tomorrow at 10:00 AM IST (30 minutes).\n\nBest regards,\n[Your Name]" },
-        { task_id: "task_cal_02", agent: "calendar", action: "prepare_calendar_event", description: "Prepare 30-minute calendar invite for tomorrow at 10:00 AM IST", parameters: { title: "Team Sync Meeting", date: "Tomorrow", start_time: "10:00 AM", duration_minutes: 30, timezone: "Asia/Kolkata", attendees: ["team@example.com"] }, missing_fields: new Array(), requires_approval: true, status: "pending_approval", executed: false, output: "Event Preview: Team Sync Meeting\nWhen: Tomorrow, 10:00 AM - 10:30 AM (Asia/Kolkata)\nNote: Preview only â€” not booked until approved and executed." },
+        { task_id: "task_cal_02", agent: "calendar", action: "prepare_calendar_event", description: "Prepare 30-minute calendar invite for tomorrow at 10:00 AM IST", parameters: { title: "Team Sync Meeting", date: "Tomorrow", start_time: "10:00 AM", duration_minutes: 30, timezone: "Asia/Kolkata", attendees: ["team@example.com"] }, missing_fields: new Array(), requires_approval: true, status: "pending_approval", executed: false, output: "Event Preview: Team Sync Meeting\nWhen: Tomorrow, 10:00 AM - 10:30 AM (Asia/Kolkata)\nNote: Preview only — not booked until approved and executed." },
         { task_id: "task_refund_03", agent: "refund", action: "draft_refund_request", description: "Draft refund request message for cancelled order", parameters: { order_id: "ORD-DEMO-8841", reason: "Order cancelled prior to dispatch" }, missing_fields: ["merchant_support_email"], requires_approval: true, status: "pending_approval", executed: false, output: "Subject: Refund Request for Cancelled Order #ORD-DEMO-8841\n\nHello Support Team,\n\nPlease initiate a full refund for my cancelled order (#ORD-DEMO-8841).\n\nThank you,\n[Customer Name]" }
       ]
     };
@@ -61,15 +63,17 @@
       return wf;
     }
     if (!baseUrl()) throw new Error("Please enter a valid Backend API Base URL.");
-    const res = await fetch(`${baseUrl()}/api/workflows`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }) });
+    const apiBase = baseUrl();
+    const res = await fetch(`${apiBase}/api/workflows`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || data.error || data.message || `Backend error (${res.status})`);
     data.is_mock = false;
+    data.api_base = apiBase;
     return data;
   }
 
   async function reviewTask(wfId, taskId, decision, editedOutput) {
-    if (!isLive()) {
+    if (currentWorkflow.is_mock) {
       await new Promise((r) => setTimeout(r, 200));
       const task = currentWorkflow.tasks.find((t) => t.task_id === taskId);
       if (!task) throw new Error("Task not found.");
@@ -81,12 +85,13 @@
       syncCounts(currentWorkflow);
       return currentWorkflow;
     }
-    const res = await fetch(`${baseUrl()}/api/workflows/${encodeURIComponent(wfId)}/tasks/${encodeURIComponent(taskId)}/review`, {
+    const res = await fetch(`${currentWorkflow.api_base}/api/workflows/${encodeURIComponent(wfId)}/tasks/${encodeURIComponent(taskId)}/review`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision, edited_output: editedOutput })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || data.error || data.message || `Review failed (${res.status})`);
     data.is_mock = false;
+    data.api_base = currentWorkflow.api_base;
     return data;
   }
 
@@ -179,7 +184,7 @@
     if (task.approval_message || task.status === "approved") {
       const note = document.createElement("p");
       note.className = "approval-note";
-      note.textContent = task.approval_message || "Approved by user. Not yet sent, booked, or submitted until confirmed.";
+      note.textContent = (!wf.is_mock && task.status === "approved") ? "Task approved. No real external execution is enabled in this demo." : task.approval_message || "Approved by user. Not yet sent, booked, or submitted until confirmed.";
       card.appendChild(note);
     }
 
@@ -197,7 +202,7 @@
       appBtn.disabled = rejBtn.disabled = pendingTaskIds.has(task.task_id);
 
       const decide = async (decision) => {
-        if (pendingTaskIds.has(task.task_id)) return;
+        if (isSubmittingWorkflow || pendingTaskIds.size) return;
         hideError();
         pendingTaskIds.add(task.task_id);
         appBtn.disabled = rejBtn.disabled = true;
@@ -206,12 +211,54 @@
         } catch (err) {
           showError(err.message || "Could not submit decision.");
         } finally {
-          pendingTaskIds.delete(task.task_id); appBtn.disabled = rejBtn.disabled = false;
+          pendingTaskIds.delete(task.task_id);
+          if (currentWorkflow) renderWorkflow(currentWorkflow);
         }
       };
       appBtn.onclick = () => decide("approve");
       rejBtn.onclick = () => decide("reject");
       actions.append(appBtn, rejBtn);
+      card.appendChild(actions);
+    }
+    const wfId = wf.request_id || wf.id;
+    const resultKey = JSON.stringify([wf.api_base, wfId, task.task_id]);
+    const result = simulationResults.get(resultKey);
+    if (result) {
+      const note = document.createElement("p");
+      note.className = "approval-note";
+      note.textContent = `${result.message || "Simulation recorded."} Reference: ${result.reference_id || "Unavailable"}. No real external action occurred.`;
+      card.appendChild(note);
+    }
+    if (!wf.is_mock && wf.api_base && task.status === "approved" &&
+        task.requires_approval === true && !task.executed &&
+        Array.isArray(task.missing_fields) && !task.missing_fields.length &&
+        simulationActions.has(task.action)) {
+      const actions = document.createElement("div");
+      actions.className = "task-actions";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-primary";
+      btn.textContent = result ? "Simulation Recorded" : "Simulate Execution";
+      btn.disabled = Boolean(result) || pendingTaskIds.has(task.task_id);
+      btn.onclick = async () => {
+        if (isSubmittingWorkflow || pendingTaskIds.size || simulationResults.has(resultKey)) return;
+        pendingTaskIds.add(task.task_id);
+        btn.disabled = true;
+        hideError();
+        try {
+          const res = await fetch(`${wf.api_base}/api/workflows/${encodeURIComponent(wfId)}/tasks/${encodeURIComponent(task.task_id)}/execute`, { method: "POST" });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Simulation failed (${res.status})`);
+          if (data.simulated !== true || data.executed !== false || !["simulated", "duplicate"].includes(data.status)) throw new Error("Unexpected simulation response.");
+          simulationResults.set(resultKey, data);
+        } catch (err) {
+          showError(err.message || "Simulation failed.");
+        } finally {
+          pendingTaskIds.delete(task.task_id);
+          if (currentWorkflow && (currentWorkflow.request_id || currentWorkflow.id) === wfId) renderWorkflow(currentWorkflow);
+        }
+      };
+      actions.appendChild(btn);
       card.appendChild(actions);
     }
     return card;
@@ -228,12 +275,12 @@
       const json = await res.json().catch(() => ({}));
       $("healthStatus").textContent = res.ok ? `Connected! Status: ${json.status || "ok"}` : `Error: HTTP ${res.status}`;
     } catch (e) {
-      $("healthStatus").textContent = `Offline (${e.message}). Keep Mock Mode on until Flask backend is running.`;
+      $("healthStatus").textContent = `Offline (${e.message}). Keep Mock Mode on until the FastAPI backend is running.`;
     }
   };
   $("workflowForm").onsubmit = async (e) => {
     e.preventDefault();
-    if (isSubmittingWorkflow) return;
+    if (isSubmittingWorkflow || pendingTaskIds.size) return;
     const msg = $("requestInput").value.trim();
     if (!msg) return showError("Please enter a task request.");
     hideError();
@@ -244,4 +291,3 @@
   };
   updateModeUI();
 })();
-
