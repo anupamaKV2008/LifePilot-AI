@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifePilot AI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <h1>LifePilot AI</h1>
+        <p>Your Smart AI Personal Assistant</p>
+    </header>
+
+    <main>
+
+        <!-- LOGIN AND REGISTRATION -->
+        <section id="authSection" class="task-section">
+
+            <h2>Welcome to LifePilot AI</h2>
+            <p>Login or create an account to continue.</p>
+
+            <div>
+                <button type="button" id="showLogin">Login</button>
+                <button type="button" id="showRegister">Register</button>
+            </div>
+
+            <!-- LOGIN FORM -->
+            <form id="loginForm">
+
+                <h3>Login to Your Account</h3>
+
+                <input type="email" id="loginEmail" placeholder="Enter your email" required>
+
+                <input type="password" id="loginPassword" placeholder="Enter your password" required>
+
+                <button type="submit">Login</button>
+
+            </form>
+
+            <!-- REGISTRATION FORM -->
+            <form id="registerForm" hidden>
+
+                <h3>Create Your Account</h3>
+
+                <input type="text" id="registerName" placeholder="Enter your name" required>
+
+                <input type="email" id="registerEmail" placeholder="Enter your email" required>
+
+                <input type="password" id="registerPassword" placeholder="Create a password" minlength="8" required>
+
+                <button type="submit">Create Account</button>
+
+            </form>
+
+            <p id="authMessage"></p>
+
+        </section>
+
+
+        <!-- USER DASHBOARD -->
+        <section id="dashboard" hidden>
+
+            <section class="welcome">
+                <h2>Welcome to LifePilot AI!</h2>
+                <p>Your personal productivity dashboard.</p>
+
+                <p>
+                    Logged in as:
+                    <strong id="userEmail"></strong>
+                </p>
+
+                <button type="button" id="logoutButton">
+                    Logout
+                </button>
+            </section>
+
+
+            <!-- ADD TASK -->
+            <section class="task-section">
+
+                <h2>Add a New Task</h2>
+
+                <form id="taskForm">
+
+                    <input type="text" id="title" placeholder="Enter task title" required>
+
+                    <textarea id="description" placeholder="Enter task description"></textarea>
+
+                    <input type="date" id="due_date" required>
+
+                    <button type="submit">Add Task</button>
+
+                </form>
+
+            </section>
+
+
+            <!-- MY TASKS -->
+            <section class="task-section">
+
+                <h2>My Tasks</h2>
+
+                <div id="message"></div>
+
+                <div id="taskList">
+                    Loading tasks...
+                </div>
+
+            </section>
+
+        </section>
+
+    </main>
+
+
+    <footer>
+        <p>LifePilot AI | Smart Productivity Assistant</p>
+    </footer>
+
+    <script src="script.js"></script>
+
+</body>
+
+</html>
